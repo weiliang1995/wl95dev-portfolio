@@ -9,9 +9,11 @@ The goal is to demonstrate end-to-end product ownership: requirements, architect
 ## Agreed direction
 
 - **C-end:** Next.js + TypeScript; creative, responsive portfolio using Three.js/WebGL, GSAP and Framer Motion where each adds value.
-- **B-end:** MERN stack (React + TypeScript, Node.js/Express, MongoDB). React/Vite is the proposed admin frontend.
-- **Backend:** shared Express service for the portfolio and its CMS; keep core business rules and access control in the API, not duplicated in Next.js.
-- **Repository:** pnpm workspace monorepo with independently runnable/buildable/deployable applications and narrowly scoped shared packages.
+- **B-end:** React + TypeScript (Vite proposed).
+- **Backend:** Go is the preferred candidate for the shared portfolio/CMS API; final framework and implementation decisions belong to Phase 1. Keep domain logic, persistence and authoritative access control in the backend, not duplicated in Next.js.
+- **Database:** MongoDB.
+- **Optional BFF:** Node.js + TypeScript, introduced only when frontend-specific aggregation, transformation or integration needs justify an independent service. Initially connect the clients to the backend directly (Next.js may perform server-side fetching). A BFF must not duplicate business rules or bypass backend authorisation.
+- **Repository:** polyglot monorepo; pnpm workspace for JavaScript/TypeScript packages, Go Modules for Go services, and language-native tooling for future applications. Each application can build, test and deploy independently.
 - **Public site:** `wl95dev.io` (planned domain); single-page portfolio with anchor navigation; `/blog` and `/blog/[slug]` for articles.
 - **Admin:** private authenticated management console; `admin.wl95dev.io` is a proposed routing arrangement.
 - **Deployment:** Docker Compose, Nginx reverse proxy, DNS, HTTPS and CI/CD; start with a simple deployment and evolve based on measured needs.
@@ -26,10 +28,12 @@ wl95dev-portfolio/
 ├── apps/
 │   ├── portfolio/           # C-end Next.js
 │   ├── admin/               # B-end React
-│   ├── api/                 # Portfolio/CMS Express API
-│   └── worker/              # Background inspection jobs (when needed)
+│   ├── api/                 # Portfolio/CMS API (Go preferred)
+│   ├── bff/                 # Optional Node.js BFF (deferred)
+│   └── worker/              # Background inspection jobs (Node.js candidate)
 ├── packages/
-│   ├── contracts/           # Shared API schemas and types
+│   ├── contracts/           # Language-neutral API contracts (OpenAPI candidate)
+│   ├── api-client/          # Shared TypeScript client (when needed)
 │   ├── config/              # Shared tooling configuration
 │   └── utils/               # Stable, genuinely reusable utilities
 ├── tests/
@@ -55,17 +59,17 @@ This is a proposed structure, not a generated scaffold. Create directories/packa
 - [ ] Prioritise MVP and later capabilities; identify acceptance criteria and non-functional requirements (accessibility, performance, SEO, security, reliability).
 - [ ] Collect visual references and establish a design direction, responsive layout and motion guidelines.
 - [ ] Document system context, application boundaries, data ownership, API contracts and rendering/publishing strategy.
-- [ ] Record meaningful architecture decisions and alternatives, including monorepo trade-offs and modular backend boundaries.
+- [ ] Record meaningful architecture decisions and alternatives, including Go vs Node.js for the backend, polyglot monorepo trade-offs, modular boundaries and criteria for introducing a Node.js BFF. Treat Go as preferred, not yet a final commitment.
 
 **Exit criteria:** A concise product brief, initial design references and architecture/ADR documents provide enough guidance to implement the first working slice.
 
 ## Phase 2 — Monorepo and engineering foundation
 
-- [ ] Initialise pnpm workspace and TypeScript conventions.
+- [ ] Initialise pnpm workspace and TypeScript conventions; if Go is selected, initialise its own Go module and native tooling.
 - [ ] Scaffold portfolio, admin and API applications without implementing unrelated products.
 - [ ] Establish package boundaries, linting, formatting, type checking and environment configuration.
 - [ ] Set up local MongoDB with Docker Compose and safe example environment files.
-- [ ] Add shared contract/schema validation where both clients consume the same API.
+- [ ] Define language-neutral API contracts (OpenAPI preferred); generate or maintain a typed TypeScript client for both frontends and validate contracts across language boundaries.
 - [ ] Establish baseline unit/integration test commands and CI checks scoped to affected applications.
 - [ ] Document local development and how new small apps can be added independently.
 
@@ -87,7 +91,7 @@ This is a proposed structure, not a generated scaffold. Create directories/packa
 ## Phase 4 — Backend foundation and authentication
 
 - [ ] Design MongoDB collections, indexes, validation, public/admin API boundaries and error contracts.
-- [ ] Implement Express modules for portfolio content and publishing.
+- [ ] Implement backend modules for portfolio content and publishing using the language/framework selected in Phase 1.
 - [ ] Implement secure single-owner admin authentication and server-side authorisation; add session expiry and logout.
 - [ ] Define content access rules so public clients can retrieve published content only.
 - [ ] Add input validation, structured errors, safe logging and health/readiness endpoints.
@@ -101,7 +105,7 @@ This is a proposed structure, not a generated scaffold. Create directories/packa
 - [ ] Implement editing, ordering and appropriate visibility controls for About Me, Experience, Projects and Contact.
 - [ ] Manage media references/uploads with type and size validation; keep private files separate from public media.
 - [ ] Implement Draft → Preview → Publish/Unpublish, version history and rollback.
-- [ ] Connect the C-end to published content via Express API; define SSR/SSG/ISR per route.
+- [ ] Connect the C-end to published content via the backend API; define SSR/SSG/ISR per route. Reassess whether an independent BFF is justified by actual client requirements.
 - [ ] Trigger authenticated Next.js cache revalidation after publication; report/retry failed refreshes without losing the published version.
 - [ ] Track publication results and release history; add integration/E2E coverage for the full editing-to-publication path.
 
@@ -141,14 +145,14 @@ This is a proposed structure, not a generated scaffold. Create directories/packa
 - [ ] Execute inspection jobs outside HTTP request handling; isolate browser test execution from the production API and restrict targets/commands to approved configurations.
 - [ ] Store run summaries, logs and reports; expose history, status, failure context and comparisons in the B-end.
 - [ ] Keep destructive tests in a dedicated test environment and prevent synthetic test events from contaminating production analytics.
-- [ ] Decide whether a separate worker/queue is required; add Redis/BullMQ only if the job workload justifies them.
+- [ ] Decide whether a separate worker/queue is required; Node.js/TypeScript is a candidate for the Playwright/Lighthouse runner even if the core backend is Go. Add Redis/BullMQ only if the job workload justifies them.
 
 **Exit criteria:** The administrator can start a permitted inspection, monitor its status and review actual results from the B-end. A failure or timeout is recorded without making the public site unavailable.
 
 ## Phase 9 — Infrastructure, deployment and CI/CD
 
 - [ ] Define development, staging (if needed) and production configuration; keep secrets outside Git.
-- [ ] Build independently deployable images/artifacts for C-end, B-end, API and worker as needed.
+- [ ] Build independently deployable images/artifacts for C-end, B-end, API, worker and BFF (if introduced), using language-specific build/test steps.
 - [ ] Deploy on a VPS using Docker Compose and Nginx; configure domain/subdomain routing and HTTPS.
 - [ ] Protect admin/API access and database network boundaries; expose only required public endpoints.
 - [ ] Establish GitHub Actions build/test/release workflows for changed applications and documented rollback.
